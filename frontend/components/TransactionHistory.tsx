@@ -7,7 +7,8 @@ import { ArrowRight, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ActivityTableSkeleton } from "@/components/shared/ActivityTableSkeleton"
+import { ViewState } from "@/components/shared/ViewState"
+import { useViewState } from "@/components/shared/hooks/useViewState"
 import { CopyButton } from "@/components/shared/CopyButton"
 import { ExplorerLink } from "@/components/shared/ExplorerLink"
 import { useTransactionHistory } from "@/hooks/useTransactionHistory"
@@ -66,6 +67,13 @@ export function TransactionHistory({ onRetry }: { onRetry?: (tx: TransactionReco
     ? sortedTxs.slice(virtualWindow.startIndex, virtualWindow.endIndex)
     : sortedTxs
 
+  const { variant } = useViewState({
+    data: sortedTxs,
+    isLoading,
+    error: null,
+    isEmpty: (txs: TransactionRecord[]) => txs.length === 0,
+  })
+
   const getStatusBadge = (status: TransactionRecord["status"]) => {
     switch (status) {
       case "confirmed":
@@ -81,6 +89,134 @@ export function TransactionHistory({ onRetry }: { onRetry?: (tx: TransactionReco
       default:
         return <Badge variant="outline" aria-label={`Status: ${status}`}>{status}</Badge>
     }
+  }
+
+  const renderBody = () => {
+    if (variant === "loading") {
+      return (
+        <ViewState
+          variant="loading"
+          title="Loading transactions"
+          description="Fetching your recent activity..."
+          size="md"
+          className="h-full"
+        />
+      )
+    }
+
+    if (variant === "empty") {
+      return (
+        <ViewState
+          variant="empty"
+          title="No Transactions Found"
+          description="You haven't made any swaps yet, or your filters are too restrictive."
+          size="md"
+          className="h-full"
+        />
+      )
+    }
+
+    return (
+      <div className="min-w-[720px]">
+        <Table>
+          <TableHeader className="bg-muted/50 sticky top-0 z-10">
+            <TableRow>
+              <TableHead className="w-[180px]">Date</TableHead>
+              <TableHead>Swap</TableHead>
+              <TableHead>Rate</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Explorer</TableHead>
+              <TableHead className="text-right">Retry</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shouldVirtualize && virtualWindow.topSpacerHeight > 0 && (
+              <TableRow aria-hidden="true">
+                <TableCell
+                  colSpan={6}
+                  className="border-0 p-0"
+                  style={{ height: virtualWindow.topSpacerHeight }}
+                />
+              </TableRow>
+            )}
+            {visibleTxs.map((tx) => (
+              <TableRow key={tx.id} data-testid={`tx-row-${tx.id}`}>
+                <TableCell className="font-medium">
+                  <div className="flex flex-col">
+                    <span>{new Date(tx.timestamp).toLocaleDateString()}</span>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDistanceToNow(tx.timestamp, { addSuffix: true })}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-sm">-{tx.fromAmount}</span>
+                      <span className="text-xs text-muted-foreground">{tx.fromAsset}</span>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-muted-foreground/50" />
+                    <div className="flex flex-col">
+                      <span className="font-bold text-sm text-success">+{tx.toAmount}</span>
+                      <span className="text-xs text-muted-foreground">{tx.toAsset}</span>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  1 {tx.fromAsset} = {tx.exchangeRate} {tx.toAsset}
+                </TableCell>
+                <TableCell>
+                  {getStatusBadge(tx.status)}
+                  {tx.errorMessage && (
+                    <div
+                      className="text-[10px] text-destructive mt-1 max-w-[150px] truncate"
+                      title={tx.errorMessage}
+                    >
+                      {tx.errorMessage}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  {tx.hash ? (
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <CopyButton value={tx.hash} label="Copy transaction hash" />
+                      <ExplorerLink
+                        hash={tx.hash}
+                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  {(tx.status === "failed" || tx.status === "dropped") ? (
+                    <button
+                      className="text-xs text-primary hover:underline"
+                      aria-label={`Retry ${tx.fromAsset}→${tx.toAsset} swap from ${new Date(tx.timestamp).toLocaleDateString()}`}
+                      onClick={() => onRetry?.(tx)}
+                    >
+                      Retry
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {shouldVirtualize && virtualWindow.bottomSpacerHeight > 0 && (
+              <TableRow aria-hidden="true">
+                <TableCell
+                  colSpan={6}
+                  className="border-0 p-0"
+                  style={{ height: virtualWindow.bottomSpacerHeight }}
+                />
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    )
   }
 
   return (
@@ -122,119 +258,7 @@ export function TransactionHistory({ onRetry }: { onRetry?: (tx: TransactionReco
       </div>
 
       <div ref={scrollRef} data-testid="tx-history-scroll" className="flex-1 overflow-auto">
-        {isLoading ? (
-          <ActivityTableSkeleton />
-        ) : sortedTxs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center h-full">
-            <div className="text-muted-foreground w-16 h-16 mb-4 opacity-50 bg-muted rounded-full flex items-center justify-center">
-              <span className="text-2xl">📋</span>
-            </div>
-            <h3 className="text-xl font-semibold mb-1">No Transactions Found</h3>
-            <p className="text-sm text-muted-foreground max-w-[250px]">
-              You haven&apos;t made any swaps yet, or your filters are too restrictive.
-            </p>
-          </div>
-        ) : (
-          <div className="min-w-[720px]">
-            <Table>
-              <TableHeader className="bg-muted/50 sticky top-0 z-10">
-                <TableRow>
-                  <TableHead className="w-[180px]">Date</TableHead>
-                  <TableHead>Swap</TableHead>
-                  <TableHead>Rate</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Explorer</TableHead>
-                  <TableHead className="text-right">Retry</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shouldVirtualize && virtualWindow.topSpacerHeight > 0 && (
-                  <TableRow aria-hidden="true">
-                    <TableCell
-                      colSpan={6}
-                      className="border-0 p-0"
-                      style={{ height: virtualWindow.topSpacerHeight }}
-                    />
-                  </TableRow>
-                )}
-                {visibleTxs.map((tx) => (
-                  <TableRow key={tx.id} data-testid={`tx-row-${tx.id}`}>
-                    <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span>{new Date(tx.timestamp).toLocaleDateString()}</span>
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">
-                          {formatDistanceToNow(tx.timestamp, { addSuffix: true })}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className="flex flex-col">
-                          <span className="font-bold text-sm">-{tx.fromAmount}</span>
-                          <span className="text-xs text-muted-foreground">{tx.fromAsset}</span>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-muted-foreground/50" />
-                        <div className="flex flex-col">
-                          <span className="font-bold text-sm text-success">+{tx.toAmount}</span>
-                          <span className="text-xs text-muted-foreground">{tx.toAsset}</span>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      1 {tx.fromAsset} = {tx.exchangeRate} {tx.toAsset}
-                    </TableCell>
-                    <TableCell>
-                      {getStatusBadge(tx.status)}
-                      {tx.errorMessage && (
-                        <div
-                          className="text-[10px] text-destructive mt-1 max-w-[150px] truncate"
-                          title={tx.errorMessage}
-                        >
-                          {tx.errorMessage}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {tx.hash ? (
-                        <div className="inline-flex items-center gap-1 justify-end">
-                          <CopyButton value={tx.hash} label="Copy transaction hash" />
-                          <ExplorerLink
-                            hash={tx.hash}
-                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                          />
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {(tx.status === "failed" || tx.status === "dropped") ? (
-                        <button
-                          className="text-xs text-primary hover:underline"
-                          aria-label={`Retry ${tx.fromAsset}→${tx.toAsset} swap from ${new Date(tx.timestamp).toLocaleDateString()}`}
-                          onClick={() => onRetry?.(tx)}
-                        >
-                          Retry
-                        </button>
-                      ) : (
-                        <span />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {shouldVirtualize && virtualWindow.bottomSpacerHeight > 0 && (
-                  <TableRow aria-hidden="true">
-                    <TableCell
-                      colSpan={6}
-                      className="border-0 p-0"
-                      style={{ height: virtualWindow.bottomSpacerHeight }}
-                    />
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        {renderBody()}
       </div>
     </Card>
   )

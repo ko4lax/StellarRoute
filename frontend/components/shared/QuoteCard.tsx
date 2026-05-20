@@ -1,5 +1,7 @@
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ViewState } from '@/components/shared/ViewState';
+import { useViewState } from '@/components/shared/hooks/useViewState';
 import { PathStep } from '@/types';
 
 export interface QuoteCardProps {
@@ -10,29 +12,63 @@ export interface QuoteCardProps {
   path?: PathStep[];
   isLoading?: boolean;
   error?: string;
+  onRetry?: () => void;
 }
 
-export function QuoteCard({ fromAmount, toAmount, price, slippage, path, isLoading, error }: QuoteCardProps) {
-  if (isLoading) {
-    return (
-      <Card className="p-4" role="status" aria-busy="true">
-        <div className="text-sm text-muted-foreground">Loading quote…</div>
-      </Card>
-    );
-  }
+export function QuoteCard({
+  fromAmount,
+  toAmount,
+  price,
+  slippage,
+  path,
+  isLoading,
+  error,
+  onRetry,
+}: QuoteCardProps) {
+  const data = fromAmount && toAmount && price ? { fromAmount, toAmount, price } : null;
 
-  if (error) {
-    return (
-      <Card className="p-4 border-destructive">
-        <div className="text-sm text-destructive">Quote error: {error}</div>
-      </Card>
-    );
-  }
+  const { variant } = useViewState({
+    data,
+    isLoading: isLoading ?? false,
+    error,
+  });
 
-  if (!fromAmount || !toAmount || !price) {
+  if (variant === "loading") {
     return (
       <Card className="p-4">
-        <div className="text-sm text-muted-foreground">No quote data</div>
+        <ViewState
+          variant="loading"
+          title="Loading quote"
+          description="Fetching the best available rate..."
+          size="sm"
+        />
+      </Card>
+    );
+  }
+
+  if (variant === "error") {
+    return (
+      <Card className="p-4 border-destructive">
+        <ViewState
+          variant="error"
+          title="Quote error"
+          description={error ?? "An unexpected error occurred"}
+          size="sm"
+          retry={onRetry}
+        />
+      </Card>
+    );
+  }
+
+  if (variant === "empty") {
+    return (
+      <Card className="p-4">
+        <ViewState
+          variant="empty"
+          title="No quote data"
+          description="Enter an amount to see a quote"
+          size="sm"
+        />
       </Card>
     );
   }

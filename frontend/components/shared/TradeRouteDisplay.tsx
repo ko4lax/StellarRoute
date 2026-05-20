@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { RouteVisualization } from './RouteVisualization';
 import { SplitRouteVisualization } from './SplitRouteVisualization';
+import { ViewState } from '@/components/shared/ViewState';
+import { useViewState } from '@/components/shared/hooks/useViewState';
+import { Card } from '@/components/ui/card';
 import { PathStep, PriceQuote } from '@/types';
 import { SplitRouteData, RouteMetrics } from '@/types/route';
 
@@ -11,9 +13,10 @@ interface TradeRouteDisplayProps {
   isLoading?: boolean;
   error?: string;
   className?: string;
+  onRetry?: () => void;
 }
 
-function isSplitRoute(_path: PathStep[]): boolean {
+function isSplitRoute(): boolean {
   // For now, we assume all routes are single-path
   // In the future, the API might return split route information
   return false;
@@ -55,8 +58,8 @@ export function TradeRouteDisplay({
   isLoading = false,
   error,
   className,
+  onRetry,
 }: TradeRouteDisplayProps) {
-  const [displayError, setDisplayError] = useState<string | undefined>(error);
   const breakdown = quote
     ? {
         hops: quote.path.length,
@@ -68,37 +71,50 @@ export function TradeRouteDisplay({
       }
     : undefined;
 
-  useEffect(() => {
-    setDisplayError(error);
-  }, [error]);
+  const { variant } = useViewState({
+    data: quote,
+    isLoading,
+    error,
+  });
 
-  // Loading state
-  if (isLoading) {
+  if (variant === "loading") {
     return (
       <RouteVisualization path={[]} isLoading={true} className={className} />
     );
   }
 
-  // Error state
-  if (displayError) {
+  if (variant === "error") {
     return (
-      <RouteVisualization
-        path={[]}
-        error={displayError}
-        className={className}
-      />
+      <Card className={className}>
+        <ViewState
+          variant="error"
+          title="Route error"
+          description={error ?? "Failed to load route"}
+          size="sm"
+          retry={onRetry}
+        />
+      </Card>
     );
   }
 
-  // No quote
-  if (!quote) {
-    return <RouteVisualization path={[]} className={className} />;
+  if (variant === "empty") {
+    return (
+      <Card className={className}>
+        <ViewState
+          variant="empty"
+          title="No route found"
+          description="Select a trading pair and enter an amount to see the route"
+          size="sm"
+        />
+      </Card>
+    );
   }
 
+  // Success — quote has data
   // Check if split route
-  if (isSplitRoute(quote.path)) {
-    const splitRoute = convertToSplitRoute(quote.path);
-    const metrics = calculateMetrics(quote);
+  if (isSplitRoute()) {
+    const splitRoute = convertToSplitRoute(quote!.path);
+    const metrics = calculateMetrics(quote!);
     return (
       <SplitRouteVisualization
         splitRoute={splitRoute}
@@ -111,7 +127,7 @@ export function TradeRouteDisplay({
   // Regular single-path route
   return (
     <RouteVisualization
-      path={quote.path}
+      path={quote!.path}
       className={className}
       breakdown={breakdown}
     />
