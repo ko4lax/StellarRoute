@@ -43,6 +43,7 @@ export const History = Icon;
 export const Search = Icon;
 
 export const AlertTriangle = Icon;
+export const Inbox = Icon;
 export const DollarSign = Icon;
 export const Layers = Icon;
 export const Minus = Icon;
@@ -56,6 +57,7 @@ export const HelpCircle = Icon;
 export const ArrowUpDown = Icon;
 export const Settings2 = Icon;
 export const Route = Icon;
+export const Repeat2 = Icon;
 
 // Sonner "Toaster" icon set
 export const CircleCheckIcon = Icon;

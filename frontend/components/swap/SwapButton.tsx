@@ -11,6 +11,7 @@ export type SwapButtonState =
   | "insufficient_balance"
   | "high_price_impact"
   | "high_impact_warning"
+  | "high_slippage_warning"
   | "refreshing_quote"
   | "ready"
   | "executing"

@@ -31,6 +31,7 @@ import { toast } from 'sonner';
 import { useSwapI18n } from '@/lib/swap-i18n';
 import { quoteExportToCsv, type QuoteExportPayload } from '@/lib/quote-export';
 import { Maximize2, Minimize2 } from 'lucide-react';
+import { OnboardingChecklist } from './OnboardingChecklist';
 import {
   Dialog,
   DialogContent,
@@ -345,6 +346,9 @@ export function SwapCard() {
 
   return (
     <div data-testid="swap-card" className="w-full max-w-[480px] mx-auto perspective-1000">
+      {/* Onboarding Checklist */}
+      <OnboardingChecklist isWalletConnected={isConnected} />
+
       {/* Network Mismatch Banner */}
       <NetworkMismatchBanner className="mb-4" />
       

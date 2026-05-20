@@ -4,12 +4,24 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import type { SwapValidationResult } from "@/lib/swap-validation";
 import { useSwapI18n } from "@/lib/swap-i18n";
+import { SlippageWarningModal } from "./SlippageWarningModal";
+import { getSlippageTier } from "@/lib/slippage";
+import { useState, useEffect } from "react";
 
 interface SwapCTAProps {
   validation: SwapValidationResult;
   isLoading: boolean;
   isOnline?: boolean;
   onSwap: () => void;
+  /** Current slippage tolerance in percent — shown in warning modal when high. */
+  slippage?: number;
+  /** Swap details for the warning modal context. */
+  swapDetails?: {
+    fromAmount: string;
+    fromSymbol: string;
+    toAmount: string;
+    toSymbol: string;
+  };
 }
 
 export function SwapCTA({
@@ -17,8 +29,17 @@ export function SwapCTA({
   isLoading,
   isOnline = true,
   onSwap,
+  slippage,
+  swapDetails,
 }: SwapCTAProps) {
   const { t } = useSwapI18n();
+  const [showWarning, setShowWarning] = useState(false);
+
+  // Reset acknowledgment when swap parameters change
+  useEffect(() => {
+    setShowWarning(false);
+  }, [slippage, swapDetails?.fromAmount, swapDetails?.fromSymbol, swapDetails?.toAmount, swapDetails?.toSymbol]);
+
   let label = t("swap.cta.reviewSwap");
   let disabled = false;
 
@@ -47,15 +68,47 @@ export function SwapCTA({
     disabled = true;
   }
 
+  const handleClick = () => {
+    if (disabled) return;
+
+    // If slippage is high tier, show warning modal before proceeding
+    if (slippage !== undefined && getSlippageTier(slippage) === "high") {
+      setShowWarning(true);
+      return;
+    }
+
+    onSwap();
+  };
+
+  const handleConfirmSwap = () => {
+    setShowWarning(false);
+    onSwap();
+  };
+
   return (
-    <Button
-      className="mt-2 h-14 w-full text-lg font-medium shadow-md transition-all active:scale-[0.98]"
-      size="lg"
-      disabled={disabled}
-      onClick={onSwap}
-    >
-      {isLoading && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
-      {label}
-    </Button>
+    <>
+      <Button
+        className="mt-2 h-14 w-full text-lg font-medium shadow-md transition-all active:scale-[0.98]"
+        size="lg"
+        disabled={disabled}
+        onClick={handleClick}
+      >
+        {isLoading && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
+        {label}
+      </Button>
+
+      {swapDetails && (
+        <SlippageWarningModal
+          isOpen={showWarning}
+          onClose={() => setShowWarning(false)}
+          onConfirm={handleConfirmSwap}
+          slippage={slippage ?? 0}
+          fromAmount={swapDetails.fromAmount}
+          fromSymbol={swapDetails.fromSymbol}
+          toAmount={swapDetails.toAmount}
+          toSymbol={swapDetails.toSymbol}
+        />
+      )}
+    </>
   );
 }
